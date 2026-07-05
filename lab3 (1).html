@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grade 7: Virtual Cell Microscope Simulation</title>
+    <style>
+        :root {
+            --slate-gray: #334155;
+            --emerald-green: #059669;
+            --amber-gold: #d97706;
+            --lens-bg: #1e293b;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 20px;
+            color: #1e293b;
+        }
+
+        .app-container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        .app-header {
+            background-color: var(--slate-gray);
+            color: #ffffff;
+            padding: 20px 30px;
+            border-bottom: 4px solid var(--emerald-green);
+        }
+
+        .app-header h1 {
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 0.5px;
+        }
+
+        .app-header p {
+            margin: 5px 0 0 0;
+            font-size: 14px;
+            color: #cbd5e1;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 25px;
+            padding: 25px;
+        }
+
+        /* Viewport / Lens Layout */
+        .view-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .microscope-lens-container {
+            width: 380px;
+            height: 380px;
+            background-color: #0f172a;
+            border-radius: 50%;
+            border: 10px solid #475569;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.8), 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        /* SVG Slide Canvas */
+        #specimen-canvas {
+            width: 100%;
+            height: 100%;
+            transition: filter 0.1s linear, transform 0.1s linear;
+            transform: scale(1);
+            filter: blur(20px) brightness(0.2); /* Initial State: Blur + Dark */
+            cursor: default;
+        }
+
+        #specimen-canvas.focused {
+            cursor: pointer;
+        }
+
+        /* SVG Organelle interactive paths */
+        .organelle {
+            fill-opacity: 0.6;
+            stroke: transparent;
+            stroke-width: 2px;
+            transition: fill-opacity 0.2s, stroke 0.2s;
+        }
+
+        #specimen-canvas.focused .organelle:hover {
+            fill-opacity: 0.95;
+            stroke: #ffffff;
+        }
+
+        /* Calibration Controls Panel */
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .control-card h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 16px;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 5px;
+            color: var(--slate-gray);
+        }
+
+        .slide-selector {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn.active {
+            background-color: var(--emerald-green);
+            color: white;
+            border-color: var(--emerald-green);
+        }
+
+        .knob-container {
+            margin-bottom: 15px;
+        }
+
+        .knob-container label {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .knob-container input[type="range"] {
+            width: 100%;
+            accent-color: var(--slate-gray);
+        }
+
+        .switch-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #ffffff;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+        }
+
+        /* Toggle switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input { opacity: 0; width: 0; height: 0; }
+
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #cbd5e1; transition: .3s; border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px;
+            background-color: white; transition: .3s; border-radius: 50%;
+        }
+
+        input:checked + .slider { background-color: var(--amber-gold); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* Information & Feedback Display */
+        .info-panel {
+            min-height: 120px;
+            background: #fffbeb;
+            border-left: 5px solid var(--amber-gold);
+            border-radius: 4px;
+            padding: 15px;
+        }
+
+        .info-panel h4 { margin: 0 0 8px 0; color: #92400e; font-size: 16px;}
+        .info-panel p { margin: 0; font-size: 14px; line-height: 1.5; color: #78350f; }
+
+        .status-hud {
+            margin-top: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="app-header">
+        <h1>Grade 7 Science: Cellular Observation Simulator</h1>
+        <p>Competency: Use proper techniques in observing and identifying the structural parts of a cell using a microscope.</p>
+    </div>
+
+    <div class="workspace">
+        <div class="view-panel">
+            <div class="microscope-lens-container">
+                <svg id="specimen-canvas" viewBox="0 0 200 200">
+                    <g id="specimen-group"></g>
+                </svg>
+            </div>
+            <div id="status-hud" class="status-hud">Status: Light source is turned OFF.</div>
+        </div>
+
+        <div class="controls-panel">
+            <div class="control-card">
+                <h3>1. Select Specimen Slide</h3>
+                <div class="slide-selector">
+                    <button class="btn active" id="btn-plant" onclick="loadSpecimen('plant')">Plant Cell</button>
+                    <button class="btn" id="btn-animal" onclick="loadSpecimen('animal')">Animal Cell</button>
+                </div>
+            </div>
+
+            <div class="control-card">
+                <h3>2. Mechanical Adjustment Knobs</h3>
+                
+                <div class="switch-container">
+                    <span>💡 Microscope Substage Light Switch</span>
+                    <label class="switch">
+                        <input type="checkbox" id="light-toggle" onchange="updateOptics()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div style="height: 15px;"></div>
+
+                <div class="knob-container">
+                    <label for="coarse-knob">Coarse Adjustment Knob <span id="coarse-val">0</span></label>
+                    <input type="range" id="coarse-knob" min="0" max="100" value="10" oninput="updateOptics()">
+                </div>
+
+                <div class="knob-container">
+                    <label for="fine-knob">Fine Adjustment Knob <span id="fine-val">0</span></label>
+                    <input type="range" id="fine-knob" min="0" max="100" value="85" oninput="updateOptics()">
+                </div>
+            </div>
+
+            <div class="control-card">
+                <h3>3. Organelle Analysis Data</h3>
+                <div id="info-display" class="info-panel">
+                    <h4 id="info-title">Optical System Standby</h4>
+                    <p id="info-body">Turn on the substage light switch, then manipulate your coarse and fine adjustments to bring the microscopic cell specimens into optical focus alignment.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // State Tracker
+    let currentSpecimen = 'plant';
+    
+    // Exact structural focus coordinates mapping indices
+    const opticalTargets = {
+        plant: { targetCoarse: 60, targetFine: 40 },
+        animal: { targetCoarse: 40, targetFine: 70 }
+    };
+
+    // Grade 7 Core Curriculum Structural Matrix
+    const organelleDatabase = {
+        cell_membrane: {
+            name: "Cell Membrane (Plasma Membrane)",
+            desc: "The semi-permeable exterior boundary layer. It controls the movement of substances entering and exiting the cell environment."
+        },
+        nucleus: {
+            name: "Nucleus",
+            desc: "The control center of the cell. It houses the genetic blueprint material (DNA) and coordinates cellular activities like growth and reproduction."
+        },
+        cytoplasm: {
+            name: "Cytoplasm",
+            desc: "The jelly-like fluid matrix that fills the cell space. It holds the organelles suspended and serves as the platform for metabolic chemical reactions."
+        },
+        mitochondria: {
+            name: "Mitochondria",
+            desc: "The powerhouse of the cell. It converts nutrient energy into a cellular fuel format through chemical cellular respiration processes."
+        },
+        chloroplasts: {
+            name: "Chloroplast",
+            desc: "The specialized solar energy plant found in plant cells. It traps sunlight energy to manufacture simple sugars through photosynthesis."
+        }
+    };
+
+    // Vector Graphics Templates
+    function renderPlantCell() {
+        return `
+            <polygon points="30,40 170,30 180,150 40,170" fill="#bbf7d0" class="organelle" onclick="clickOrganelle('cytoplasm')"/>
+            <polygon points="28,38 172,28 182,152 38,172" fill="none" stroke="#22c55e" stroke-width="3" class="organelle" onclick="clickOrganelle('cell_membrane')"/>
+            <circle cx="90" cy="100" r="22" fill="#f472b6" class="organelle" onclick="clickOrganelle('nucleus')"/>
+            <circle cx="85" cy="95" r="8" fill="#db2777" opacity="0.6"/>
+            <ellipse cx="55" cy="65" rx="12" ry="7" fill="#15803d" transform="rotate(15 55 65)" class="organelle" onclick="clickOrganelle('chloroplasts')"/>
+            <ellipse cx="140" cy="70" rx="12" ry="7" fill="#15803d" transform="rotate(-10 140 70)" class="organelle" onclick="clickOrganelle('chloroplasts')"/>
+            <ellipse cx="145" cy="120" rx="12" ry="7" fill="#15803d" transform="rotate(45 145 120)" class="organelle" onclick="clickOrganelle('chloroplasts')"/>
+            <ellipse cx="70" cy="140" rx="10" ry="5" fill="#ef4444" transform="rotate(-30 70 140)" class="organelle" onclick="clickOrganelle('mitochondria')"/>
+            <ellipse cx="110" cy="60" rx="10" ry="5" fill="#ef4444" transform="rotate(20 110 60)" class="organelle" onclick="clickOrganelle('mitochondria')"/>
+        `;
+    }
+
+    function renderAnimalCell() {
+        return `
+            <circle cx="100" cy="100" r="75" fill="#fed7aa" class="organelle" onclick="clickOrganelle('cytoplasm')"/>
+            <circle cx="100" cy="100" r="76" fill="none" stroke="#ea580c" stroke-width="3" class="organelle" onclick="clickOrganelle('cell_membrane')"/>
+            <circle cx="100" cy="95" r="24" fill="#a78bfa" class="organelle" onclick="clickOrganelle('nucleus')"/>
+            <circle cx="96" cy="90" r="8" fill="#7c3aed" opacity="0.7"/>
+            <ellipse cx="60" cy="70" rx="11" ry="6" fill="#ef4444" transform="rotate(35 60 70)" class="organelle" onclick="clickOrganelle('mitochondria')"/>
+            <ellipse cx="140" cy="120" rx="11" ry="6" fill="#ef4444" transform="rotate(-40 140 120)" class="organelle" onclick="clickOrganelle('mitochondria')"/>
+            <ellipse cx="70" cy="130" rx="11" ry="6" fill="#ef4444" transform="rotate(15 70 130)" class="organelle" onclick="clickOrganelle('mitochondria')"/>
+        `;
+    }
+
+    // Initialize Canvas Context
+    function loadSpecimen(type) {
+        currentSpecimen = type;
+        document.getElementById('btn-plant').classList.toggle('active', type === 'plant');
+        document.getElementById('btn-animal').classList.toggle('active', type === 'animal');
+        
+        document.getElementById('specimen-group').innerHTML = (type === 'plant') ? renderPlantCell() : renderAnimalCell();
+        resetDisplayNotice();
+        updateOptics();
+    }
+
+    // Core Processing Mechanics
+    function updateOptics() {
+        const isLightOn = document.getElementById('light-toggle').checked;
+        const coarseVal = parseInt(document.getElementById('coarse-knob').value);
+        const fineVal = parseInt(document.getElementById('fine-knob').value);
+
+        document.getElementById('coarse-val').innerText = coarseVal;
+        document.getElementById('fine-val').innerText = fineVal;
+
+        const canvas = document.getElementById('specimen-canvas');
+        const hud = document.getElementById('status-hud');
+
+        if (!isLightOn) {
+            canvas.style.filter = "blur(25px) brightness(0)";
+            canvas.style.transform = "scale(0.95)";
+            canvas.classList.remove('focused');
+            hud.innerText = "Status: Light source is turned OFF. View field is dark.";
+            return;
+        }
+
+        // Calculate focal variation offsets relative to destination optimal variables
+        const targets = opticalTargets[currentSpecimen];
+        const coarseDiff = Math.abs(coarseVal - targets.targetCoarse);
+        const fineDiff = Math.abs(fineVal - targets.targetFine);
+
+        // Compute dynamic blurring algorithm metrics
+        const totalBlur = (coarseDiff * 0.4) + (fineDiff * 0.15);
+        
+        // Light intensity attenuation logic based on rough coarse position alignment
+        const optimalBrightness = 1.0;
+        const systemBrightness = Math.max(0.3, optimalBrightness - (coarseDiff * 0.008));
+
+        // Adjust magnification aspect metrics slightly using coarse configurations 
+        const systemScale = 1 + ((100 - coarseVal) * 0.002);
+
+        // Apply dynamic styles
+        canvas.style.filter = `blur(${totalBlur}px) brightness(${systemBrightness})`;
+        canvas.style.transform = `scale(${systemScale})`;
+
+        // Evaluate focal locking status threshold parameters
+        if (totalBlur < 1.8) {
+            canvas.classList.add('focused');
+            hud.innerText = "Status: High-resolution focus lock achieved! Click organelles to analyze properties.";
+        } else {
+            canvas.classList.remove('focused');
+            hud.innerText = "Status: Blurry image. Adjust Coarse and Fine knobs to correct resolution.";
+            resetDisplayNotice();
+        }
+    }
+
+    // Interactive Trigger Protocols
+    function clickOrganelle(id) {
+        const canvas = document.getElementById('specimen-canvas');
+        if (!canvas.classList.contains('focused')) return; // Ignore clicks if out of focus
+
+        const data = organelleDatabase[id];
+        if (data) {
+            document.getElementById('info-title').innerText = data.name;
+            document.getElementById('info-body').innerText = data.desc;
+            
+            // Visual alert adjustment trigger
+            const display = document.getElementById('info-display');
+            display.style.borderColor = "var(--emerald-green)";
+            display.style.backgroundColor = "#ecfdf5";
+            display.querySelector('h4').style.color = "#065f46";
+            display.querySelector('p').style.color = "#064e3b";
+        }
+    }
+
+    function resetDisplayNotice() {
+        const display = document.getElementById('info-display');
+        display.style.borderColor = "var(--amber-gold)";
+        display.style.backgroundColor = "#fffbeb";
+        
+        const title = display.querySelector('h4');
+        const body = display.querySelector('p');
+        
+        title.style.color = "#92400e";
+        body.style.color = "#78350f";
+        
+        title.innerText = "Optical Focus Standby";
+        body.innerText = "Target adjustments for this specific cell configuration require precise knob balance. Find the sweet spot to activate analytical scans.";
+    }
+
+    // Document Initiation Lifecycle Hook
+    window.onload = () => {
+        loadSpecimen('plant');
+    };
+</script>
+
+</body>
+</html>
